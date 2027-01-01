@@ -1,0 +1,6 @@
+/target
+
+# Sound recordings belong to whoever made them, so they stay out.
+*.mp3
+*.wav
+*.ogg

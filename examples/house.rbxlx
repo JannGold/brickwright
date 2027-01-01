@@ -1,0 +1,280 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">
+<Item class="Workspace" referent="RBX23">
+<Properties>
+<string name="Name">Workspace</string>
+</Properties>
+<Item class="Part" referent="RBX20">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">37</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>-0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Baseplate</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>80</X><Y>1</Y><Z>60</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Model" referent="RBX21">
+<Properties>
+<string name="Name">House</string>
+</Properties>
+<Item class="Part" referent="RBX1">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">199</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Floor</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>24</X><Y>1</Y><Z>20</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX2">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>7</Y><Z>-9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">BackWall</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>24</X><Y>12</Y><Z>1</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX3">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>-11.5</X><Y>7</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">LeftWall</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>1</X><Y>12</Y><Z>18</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX4">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>11.5</X><Y>7</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">RightWall</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>1</X><Y>12</Y><Z>18</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX5">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>-7.5</X><Y>7</Y><Z>9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">FrontLeft</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>9</X><Y>12</Y><Z>1</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX6">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>7.5</X><Y>7</Y><Z>9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">FrontRight</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>9</X><Y>12</Y><Z>1</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX7">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">5</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>11</Y><Z>9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">FrontTop</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>6</X><Y>4</Y><Z>1</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX8">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">21</int>
+<CoordinateFrame name="CFrame"><X>-6.4</X><Y>16.6</Y><Z>0</Z><R00>0.866025</R00><R01>-0.5</R01><R02>0</R02><R10>0.5</R10><R11>0.866025</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">RoofLeft</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>15.5</X><Y>1</Y><Z>22</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX9">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">21</int>
+<CoordinateFrame name="CFrame"><X>6.4</X><Y>16.6</Y><Z>0</Z><R00>0.866025</R00><R01>0.5</R01><R02>0</R02><R10>-0.5</R10><R11>0.866025</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">RoofRight</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>15.5</X><Y>1</Y><Z>22</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX10">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">45</int>
+<CoordinateFrame name="CFrame"><X>7.5</X><Y>7</Y><Z>9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Window</string>
+<float name="Transparency">0.5</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>8</X><Y>5</Y><Z>1.2</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX12">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">192</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>5</Y><Z>9.5</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Door</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>6</X><Y>8</Y><Z>0.6</Z></Vector3>
+</Properties>
+<Item class="Script" referent="RBX11">
+<Properties>
+<bool name="Disabled">false</bool>
+<string name="Name">FadeScript</string>
+<ProtectedString name="Source">
+-- Fades the door out and back in.
+door = script.Parent
+while true do
+    wait(1)
+    for i = 1, 10 do door.Transparency = i / 10 wait(0.05) end
+    door.CanCollide = false
+    wait(1)
+    for i = 9, 0, -1 do door.Transparency = i / 10 wait(0.05) end
+    door.CanCollide = true
+end
+</ProtectedString>
+</Properties>
+</Item>
+</Item>
+</Item>
+<Item class="Model" referent="RBX22">
+<Properties>
+<string name="Name">Lamp</string>
+</Properties>
+<Item class="Part" referent="RBX18">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">26</int>
+<CoordinateFrame name="CFrame"><X>-20</X><Y>6</Y><Z>14</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Pole</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>1</X><Y>12</Y><Z>1</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Part" referent="RBX19">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">24</int>
+<CoordinateFrame name="CFrame"><X>-20</X><Y>13.5</Y><Z>14</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Bulb</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>3</X><Y>3</Y><Z>3</Z></Vector3>
+</Properties>
+<Item class="PointLight" referent="RBX17">
+<Properties>
+<string name="Name">PointLight</string>
+</Properties>
+</Item>
+</Item>
+</Item>
+<Item class="Part" referent="RBX14">
+<Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">24</int>
+<CoordinateFrame name="CFrame"><X>22</X><Y>0.5</Y><Z>14</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Button</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>6</X><Y>1</Y><Z>6</Z></Vector3>
+</Properties>
+<Item class="Script" referent="RBX13">
+<Properties>
+<bool name="Disabled">false</bool>
+<string name="Name">ButtonScript</string>
+<ProtectedString name="Source">
+-- Turns green for a moment when a crate lands on it, and counts.
+local button = script.Parent
+local hits = 0
+function onTouched(part)
+    if part.Name ~= "Crate" then return end
+    hits = hits + 1
+    print("Button pressed " .. hits .. " times")
+    button.BrickColor = BrickColor.new("Bright green")
+    wait(0.5)
+    button.BrickColor = BrickColor.new("Bright yellow")
+end
+button.Touched:connect(onTouched)
+</ProtectedString>
+</Properties>
+</Item>
+</Item>
+<Item class="Part" referent="RBX15">
+<Properties>
+<bool name="Anchored">false</bool>
+<int name="BrickColor">217</int>
+<CoordinateFrame name="CFrame"><X>22</X><Y>20</Y><Z>14</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<bool name="CanCollide">true</bool>
+<string name="Name">Crate</string>
+<float name="Transparency">0</float>
+<Vector3 name="Velocity"><X>0</X><Y>0</Y><Z>0</Z></Vector3>
+<Vector3 name="size"><X>4</X><Y>4</Y><Z>4</Z></Vector3>
+</Properties>
+</Item>
+<Item class="Script" referent="RBX16">
+<Properties>
+<bool name="Disabled">false</bool>
+<string name="Name">CrateDropper</string>
+<ProtectedString name="Source">
+-- Keeps a copy of the crate and drops new ones.
+local original = game.Workspace:findFirstChild("Crate")
+local spare = original:clone()
+while true do
+    wait(4)
+    original:remove()
+    original = spare:clone()
+    original.CFrame = CFrame.new(22, 20, 14) * CFrame.Angles(math.random(), 0, math.random())
+    original.Parent = game.Workspace
+end
+</ProtectedString>
+</Properties>
+</Item>
+</Item>
+<Item class="Lighting" referent="RBX24">
+<Properties>
+<string name="Name">Lighting</string>
+</Properties>
+</Item>
+<Item class="Players" referent="RBX25">
+<Properties>
+<string name="Name">Players</string>
+</Properties>
+</Item>
+</roblox>
