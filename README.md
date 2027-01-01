@@ -38,3 +38,5 @@ Maps, sounds and pictures belong to the people who made them. Only use and
 share ones you have permission to.
 
 It is provided as it is, without any warranty.
+
+This was used as a test for AI conversion to Rust. Not to replace Roblox.
