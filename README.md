@@ -24,3 +24,17 @@ or `3` to the end for variety, as in `woodstone2`.
 Maps also ask for sounds by name. When one is missing, the terminal says which
 file to add. Only share sounds you made or have permission to share; git ignores
 sound files in this folder.
+
+## Disclaimer
+
+Brickwright is an unofficial fan project. It is not affiliated with, endorsed
+by or sponsored by Roblox Corporation. "Roblox" is a trademark of Roblox
+Corporation, and is only used here to say which files Brickwright can open.
+
+Brickwright has its own code and contains no Roblox code, images, sounds or
+maps. It doesn't connect to Roblox's servers or work with Roblox accounts.
+
+Maps, sounds and pictures belong to the people who made them. Only use and
+share ones you have permission to.
+
+It is provided as it is, without any warranty.
