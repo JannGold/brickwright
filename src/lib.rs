@@ -16,7 +16,6 @@ pub mod script;
 mod seats;
 pub mod shapes;
 pub mod sound;
-pub mod synth;
 pub(crate) mod tools;
 pub mod tree;
 pub mod values;

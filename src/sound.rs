@@ -12,9 +12,11 @@ use rodio::{ChannelCount, Decoder, SampleRate, Source};
 
 use crate::camera::Camera;
 use crate::reflect::Prop;
-use crate::synth::{self, RATE};
 use crate::tree::{Id, Tree};
 use rbx_dom_weak::types::Variant;
+
+/// Samples per second.
+const RATE: u32 = 44_100;
 
 /// Full volume up to this far away, in studs, then fading with distance.
 const NEAR: f32 = 12.0;
@@ -165,6 +167,7 @@ pub fn open_speakers(mixer: Mixer) -> Result<Speakers, Box<dyn std::error::Error
     Ok(Speakers(sink))
 }
 
+/// Plays recordings from a folder, for scripts and for the engine itself.
 #[derive(Default)]
 pub struct SoundBoard {
     voices: Vec<Voice>,
@@ -191,7 +194,8 @@ impl SoundBoard {
         self.voices.iter().any(|v| !v.paused)
     }
 
-    /// Finds the recording for an address, or a made-up effect.
+    /// Finds the recording for an address. There are none until someone adds
+    /// them, so without one it stays silent.
     fn clip(&mut self, address: &str) -> Option<Clip> {
         if let Some(known) = self.clips.get(address) {
             return known.clone();
@@ -199,11 +203,9 @@ impl SoundBoard {
         let name = file_name(address);
         // The classic name for the engine's own footsteps.
         let classic = (name == "footsteps").then_some("bfsl-minifigfoots1");
-        let clip = self
-            .recording(&name)
-            .or_else(|| self.recording(classic?))
-            .or_else(|| synth::effect(&name));
-        if clip.is_none() {
+        let clip = self.recording(&name).or_else(|| self.recording(classic?));
+        // Maps use addresses, and the engine's own sounds are plain names.
+        if clip.is_none() && address != name {
             let wanted = "wav, .mp3 or .ogg";
             println!(
                 "No sound for {address:?}. To add one, put {name}.{wanted} in the sounds folder next to the map."
@@ -308,16 +310,13 @@ impl SoundBoard {
             if a == b {
                 names.push(a.to_string());
             }
-            let mut found: Vec<Clip> = names
+            let found: Vec<Clip> = names
                 .iter()
                 .flat_map(|name| ["", "2", "3"].map(|end| format!("{name}{end}")))
                 .filter_map(|name| self.recording(&name))
                 .filter(|clip| !clip.is_empty())
                 .map(Into::into)
                 .collect();
-            if found.is_empty() {
-                found.extend(synth::effect("thud").map(Clip::from));
-            }
             self.bumps.insert((a, b), found);
         }
         let clips = &self.bumps[&(a, b)];
