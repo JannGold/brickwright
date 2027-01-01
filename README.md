@@ -1,5 +1,6 @@
 # Brickwright
 
+![App Screenshot](Screenshot_2027-01-01_14-06-30.png)
 An original engine in Rust that runs 2012-era place files and their Lua scripts.
 
     cargo run -- path/to/map.rbxl
