@@ -5,16 +5,25 @@ use std::ops::Range;
 use std::path::Path;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 
 use crate::camera::Camera;
 use crate::font;
 use crate::gui::Rect;
-use crate::shapes::{self, Shape, Vertex};
+use crate::shapes::{self, Model, Vertex};
 use crate::tree::Look;
 
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const SAMPLES: u32 = 4;
+/// How many numbers the shader's `Scene` holds.
+const SCENE: usize = 36;
+/// The way to the sun. The shader has this too.
+const SUN: Vec3 = Vec3::new(0.45, 0.8, 0.6);
+/// How many dots wide the sun's picture is, how far it reaches to each side
+/// in studs, and how far towards the sun and away from it.
+const SHADOW_MAP: u32 = 2048;
+const SHADOW_REACH: f32 = 110.0;
+const SHADOW_DEPTH: f32 = 700.0;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -24,6 +33,8 @@ struct RawPart {
     size: [f32; 3],
     color: [f32; 4],
     face: f32,
+    surfaces: u32,
+    finish: u32,
 }
 
 pub struct Renderer {
@@ -32,12 +43,17 @@ pub struct Renderer {
     pipeline: wgpu::RenderPipeline,
     scene: wgpu::Buffer,
     bindings: wgpu::BindGroup,
+    shadow_pipeline: wgpu::RenderPipeline,
+    shadow_bindings: wgpu::BindGroup,
+    shadows: wgpu::TextureView,
     parts: wgpu::Buffer,
     /// The triangles of every shape, and which belong to each.
     shapes: wgpu::Buffer,
-    ranges: Vec<(Shape, Range<u32>)>,
+    models: Vec<Model>,
     /// Which triangles to draw for which parts.
     batches: Vec<(Range<u32>, Range<u32>)>,
+    /// The same for what casts shadows.
+    shadow_batches: Vec<(Range<u32>, Range<u32>)>,
     flat_pipeline: wgpu::RenderPipeline,
     rects: wgpu::Buffer,
     rect_count: u32,
@@ -86,7 +102,37 @@ impl Renderer {
                     },
                     count: None,
                 },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 3,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
+                    count: None,
+                },
             ],
+        });
+        // While shadows are being drawn, they can't be read.
+        let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("shadows"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            }],
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
@@ -104,7 +150,8 @@ impl Renderer {
                     array_stride: size_of::<RawPart>() as u64,
                     step_mode: wgpu::VertexStepMode::Instance,
                     attributes: &wgpu::vertex_attr_array![
-                        0 => Float32x3, 1 => Float32x4, 2 => Float32x3, 3 => Float32x4, 4 => Float32
+                        0 => Float32x3, 1 => Float32x4, 2 => Float32x3, 3 => Float32x4, 4 => Float32,
+                        7 => Uint32, 8 => Uint32
                     ],
                 }), Some(wgpu::VertexBufferLayout {
                     array_stride: size_of::<Vertex>() as u64,
@@ -138,6 +185,50 @@ impl Renderer {
                     write_mask: wgpu::ColorWrites::ALL,
                 })],
             }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("shadows"),
+            layout: Some(
+                &device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: None,
+                    bind_group_layouts: &[Some(&shadow_layout)],
+                    ..Default::default()
+                }),
+            ),
+            vertex: wgpu::VertexState {
+                module: &shader,
+                entry_point: Some("shadow_vertex"),
+                compilation_options: Default::default(),
+                buffers: &[
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<RawPart>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Float32x4, 2 => Float32x3
+                        ],
+                    }),
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: size_of::<Vertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![5 => Float32x3],
+                    }),
+                ],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Less),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: None,
             multiview_mask: None,
             cache: None,
         });
@@ -182,17 +273,46 @@ impl Renderer {
             multiview_mask: None,
             cache: None,
         });
-        let (vertices, ranges) = shapes::all();
+        let (vertices, models) = shapes::all();
         let shapes = instance_buffer(&device, size_of_val(&vertices[..]));
         queue.write_buffer(&shapes, 0, bytemuck::cast_slice(&vertices));
         let rects = instance_buffer(&device, 4096);
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("scene"),
-            size: 80,
+            size: size_of::<[f32; SCENE]>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let letters = letters(&device, &queue);
+        let shadows = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("shadows"),
+                size: extent((SHADOW_MAP, SHADOW_MAP)),
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: DEPTH_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&Default::default());
+        let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("shadows"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            compare: Some(wgpu::CompareFunction::LessEqual),
+            ..Default::default()
+        });
+        let shadow_bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("shadows"),
+            layout: &shadow_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: scene.as_entire_binding(),
+            }],
+        });
         let bindings = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("scene"),
             layout: &layout,
@@ -205,6 +325,14 @@ impl Renderer {
                     binding: 1,
                     resource: wgpu::BindingResource::TextureView(&letters),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&shadows),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&shadow_sampler),
+                },
             ],
         });
         let buffer = instance_buffer(&device, parts.len() * size_of::<RawPart>());
@@ -215,10 +343,14 @@ impl Renderer {
             pipeline,
             scene,
             bindings,
+            shadow_pipeline,
+            shadow_bindings,
+            shadows,
             parts: buffer,
             shapes,
-            ranges,
+            models,
             batches: Vec::new(),
+            shadow_batches: Vec::new(),
             flat_pipeline,
             rects,
             rect_count: 0,
@@ -240,28 +372,64 @@ impl Renderer {
             visible.partition(|l| l.part.transparency > 0.0);
         let distance = |l: &Look| l.part.position.distance_squared(eye);
         glass.sort_by(|a, b| distance(b).total_cmp(&distance(a)));
-        order.sort_by_key(|l| l.part.shape);
+        // Things this small on the screen can do with fewer triangles.
+        let small = |l: &Look| l.part.size.length() < distance(l).sqrt() * 0.08;
+        // Only what's close to the camera, as the sun sees it, can cast a shadow
+        // that shows. Those go first among the parts with the same shape.
+        let sun = SUN.normalize();
+        let casts = |l: &Look| {
+            let away = (l.part.position - eye).reject_from_normalized(sun).length();
+            away - l.part.size.length() / 2.0 < SHADOW_REACH * 2.1
+        };
+        // After that the nearest go first, as working out the colour of things
+        // that end up hidden is slow. Distances sort the same as their bits.
+        order.sort_by_cached_key(|l| {
+            let near = (distance(l).sqrt() - l.part.size.length() / 2.0).max(0.0);
+            (l.part.shape, small(l), !casts(l), near.to_bits())
+        });
+        let solid = order.len();
         order.extend(glass);
         let raw: Vec<RawPart> = order
             .iter()
-            .map(|Look { part, face }| RawPart {
-                position: part.position.to_array(),
-                rotation: part.rotation.to_array(),
-                size: part.size.to_array(),
-                color: part.color.extend(1.0 - part.transparency).to_array(),
-                face: f32::from(u8::from(*face)),
+            .map(|look| RawPart {
+                position: look.part.position.to_array(),
+                rotation: look.part.rotation.to_array(),
+                size: look.part.size.to_array(),
+                color: look
+                    .part
+                    .color
+                    .extend(1.0 - look.part.transparency)
+                    .to_array(),
+                face: f32::from(u8::from(look.face)),
+                surfaces: look.surfaces,
+                finish: look.finish,
             })
             .collect();
         // Neighbours with the same shape are drawn together.
         self.batches.clear();
+        self.shadow_batches.clear();
         let mut start = 0;
-        for group in order.chunk_by(|a, b| a.part.shape == b.part.shape) {
-            let end = start + group.len() as u32;
-            let shape = group[0].part.shape;
-            if let Some((_, triangles)) = self.ranges.iter().find(|r| r.0 == shape) {
-                self.batches.push((triangles.clone(), start..end));
+        let (walls, glass) = order.split_at(solid);
+        for looks in [walls, glass] {
+            for group in looks.chunk_by(|a, b| a.part.shape == b.part.shape && small(a) == small(b))
+            {
+                let end = start + group.len() as u32;
+                let shape = group[0].part.shape;
+                if let Some(model) = self.models.iter().find(|m| m.shape == shape) {
+                    let triangles = if small(group[0]) {
+                        &model.coarse
+                    } else {
+                        &model.triangles
+                    };
+                    self.batches.push((triangles.clone(), start..end));
+                    if (start as usize) < solid {
+                        let casters = group.partition_point(|l| casts(l)) as u32;
+                        self.shadow_batches
+                            .push((triangles.clone(), start..start + casters));
+                    }
+                }
+                start = end;
             }
-            start = end;
         }
         fill(
             &self.device,
@@ -292,13 +460,35 @@ impl Renderer {
         let matrix = camera
             .matrix(self.size.0 as f32 / self.size.1 as f32)
             .to_cols_array();
-        let mut scene = [0.0; 20];
+        let mut scene = [0.0; SCENE];
         scene[..16].copy_from_slice(&matrix);
         scene[16] = self.daylight;
         (scene[18], scene[19]) = (self.size.0 as f32, self.size.1 as f32);
+        scene[20..].copy_from_slice(&sunlight(camera).to_cols_array());
         self.queue
             .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("shadows"),
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.shadows,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(1.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_bind_group(0, &self.shadow_bindings, &[]);
+            pass.set_pipeline(&self.shadow_pipeline);
+            pass.set_vertex_buffer(0, self.parts.slice(..));
+            pass.set_vertex_buffer(1, self.shapes.slice(..));
+            for (triangles, parts) in &self.shadow_batches {
+                pass.draw(triangles.clone(), parts.clone());
+            }
+        }
         {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("parts"),
@@ -336,6 +526,27 @@ impl Renderer {
         }
         self.queue.submit([encoder.finish()]);
     }
+}
+
+/// From the world to what the sun sees around the camera: across and up from
+/// -1 to 1, and 0 to 1 going away from the sun.
+fn sunlight(camera: &Camera) -> Mat4 {
+    let sun = SUN.normalize();
+    let right = Vec3::Y.cross(sun).normalize();
+    let up = sun.cross(right);
+    // Most of what's visible is ahead.
+    let middle = camera.position + camera.forward() * SHADOW_REACH * 0.6;
+    // Moving in whole dots keeps the edges of shadows from crawling.
+    let dot = SHADOW_REACH * 2.0 / SHADOW_MAP as f32;
+    let snap = |way: Vec3| (middle.dot(way) / dot).round() * dot;
+    let (x, y, z) = (snap(right), snap(up), middle.dot(sun));
+    let (across, away) = (1.0 / SHADOW_REACH, 0.5 / SHADOW_DEPTH);
+    Mat4::from_cols(
+        Vec4::new(right.x * across, up.x * across, -sun.x * away, 0.0),
+        Vec4::new(right.y * across, up.y * across, -sun.y * away, 0.0),
+        Vec4::new(right.z * across, up.z * across, -sun.z * away, 0.0),
+        Vec4::new(-x * across, -y * across, 0.5 + z * away, 1.0),
+    )
 }
 
 /// The font's picture, ready to draw from.

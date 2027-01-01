@@ -88,6 +88,7 @@ pub fn leave(tree: &mut Tree, player: &mut Player) {
 /// Notices a seat that's been taken away, and counts down the rest.
 pub fn step(tree: &mut Tree, player: &mut Player, seconds: f32) {
     player.seat_rest -= seconds;
+    player.hands_rest -= seconds;
     if let Some(seated) = player.seat {
         let live = tree.is_descendant_of(seated.seat, tree.workspace())
             && tree.parent(seated.weld) == Some(seated.seat);

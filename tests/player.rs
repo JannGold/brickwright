@@ -264,6 +264,12 @@ fn sitting_and_driving() {
             local w = bit('Part', 20 + at[1], 1.7, at[2], 2, 3, 3) w.Shape = 'Cylinder' w.BottomSurface = 'Smooth'
             if at[1] < 0 then w.RightSurface = 'Hinge' else w.LeftSurface = 'Hinge' end
             w.CFrame = w.CFrame * CFrame.Angles(0.4, 0, 0) wheel = w
+            if at[2] < 0 then
+                -- Older cars have balls, held on by their top side.
+                w.Shape = 'Ball' w.RightSurface = 'Smooth' w.LeftSurface = 'Smooth' w.Size = Vector3.new(3, 2, 3)
+                w.CFrame = CFrame.new(20 + at[1], 1.7, at[2]) * CFrame.Angles(0, 0, at[1] < 0 and -math.pi / 2 or math.pi / 2) * CFrame.Angles(0, 0.7, 0)
+                w.TopSurface = 'Hinge'
+            end
         end
         car:MakeJoints()",
     );
@@ -300,4 +306,38 @@ fn sitting_and_driving() {
     wait(&engine, 0.5);
     assert!(!engine.is_driving());
     run(&engine, "assert(not p.Character.Humanoid.Sit)");
+}
+
+#[test]
+fn scripts_can_sit_the_player_down_and_hear_about_teams() {
+    let engine = Engine::new().unwrap();
+    let run = |source: &str| engine.run("test", source).unwrap();
+    run(
+        "floor = Instance.new('Part', workspace) floor.Anchored = true floor.Size = Vector3.new(200, 2, 200) floor.Position = Vector3.new(0, -1, 0)",
+    );
+    engine.join();
+    let wait = |seconds: f32| {
+        for _ in 0..(seconds * 60.0) as u32 {
+            engine.step(1.0 / 60.0);
+        }
+    };
+    wait(0.5);
+    run("p = game.Players.LocalPlayer me = p.Character me.Humanoid.Sit = true");
+    engine.control(Vec3::X, false);
+    wait(1.0);
+    run(
+        "local at = me.Torso.Position assert(at.y > 1 and at.y < 2, at.y) assert(math.abs(at.x) < 0.5, at.x)",
+    );
+    engine.control(Vec3::ZERO, true);
+    wait(0.1);
+    engine.control(Vec3::ZERO, false);
+    wait(1.5);
+    run(
+        "assert(not me.Humanoid.Sit) assert(me.Torso.Position.y > 2.8)
+        heard = 0 p.Changed:connect(function(what) if what == 'TeamColor' then heard = heard + 1 end end)
+        pad = Instance.new('SpawnLocation', workspace) pad.Anchored = true pad.Neutral = false pad.AllowTeamChangeOnTouch = true
+        pad.TeamColor = BrickColor.new('Bright blue') pad.Size = Vector3.new(6, 1, 6) pad.Position = Vector3.new(0, 0, 0)",
+    );
+    wait(1.0);
+    run("assert(p.TeamColor == BrickColor.new('Bright blue')) assert(heard == 1, heard)");
 }

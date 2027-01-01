@@ -45,6 +45,8 @@ pub struct Player {
     pub seat: Option<Seated>,
     /// Seconds before sitting down is possible again.
     pub seat_rest: f32,
+    /// Seconds until things can be picked up again.
+    pub hands_rest: f32,
     /// Steering to the right and driving forwards, each from -1 to 1.
     pub drive: Vec2,
     /// What's being typed into the chat.
@@ -215,6 +217,7 @@ pub fn join(lua: &Lua, state: &Shared) -> Result<()> {
             drag: None,
             seat: None,
             seat_rest: 0.0,
+            hands_rest: 0.0,
             drive: Vec2::ZERO,
             typing: None,
             said: Vec::new(),
@@ -564,7 +567,7 @@ fn wear_team(tree: &mut Tree, player: Id) {
 }
 
 /// Stepping on another team's pad joins that team, where the pad allows it.
-pub fn touch_pad(tree: &mut Tree, player: Id, part: Id, pad: Id) {
+pub fn touch_pad(tree: &mut Tree, player: Id, part: Id, pad: Id) -> bool {
     let mine = character(tree, player).is_some_and(|m| tree.parent(part) == Some(m));
     if mine
         && tree.class(pad) == "SpawnLocation"
@@ -572,10 +575,13 @@ pub fn touch_pad(tree: &mut Tree, player: Id, part: Id, pad: Id) {
         && !tree.flag(pad, "Neutral", true)
         && let Some(color) = tree.color(pad, "TeamColor")
     {
+        let changed = tree.color(player, "TeamColor") != Some(color);
         tree.set_prop(player, "TeamColor", value(color));
         tree.set_prop(player, "Neutral", value(false));
         wear_team(tree, player);
+        return changed;
     }
+    false
 }
 
 /// The parts of the player's own character.

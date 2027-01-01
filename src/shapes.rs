@@ -38,18 +38,35 @@ pub struct Vertex {
     pub normal: [f32; 3],
 }
 
-/// Every shape's triangles, and which of them each shape uses.
-pub fn all() -> (Vec<Vertex>, Vec<(Shape, Range<u32>)>) {
-    let mut out = Vec::new();
-    let ranges = ALL.map(|shape| {
-        let start = out.len() as u32;
-        build(shape, &mut out);
-        (shape, start..out.len() as u32)
-    });
-    (out, ranges.to_vec())
+/// Which triangles make up a shape.
+pub struct Model {
+    pub shape: Shape,
+    pub triangles: Range<u32>,
+    /// The same with fewer triangles, for when it looks small.
+    pub coarse: Range<u32>,
 }
 
-fn build(shape: Shape, out: &mut Vec<Vertex>) {
+/// How many flat sides round shapes have up close and far away.
+const FINE: usize = 28;
+const COARSE: usize = 12;
+
+/// Every shape's triangles, and which of them each shape uses.
+pub fn all() -> (Vec<Vertex>, Vec<Model>) {
+    let mut out = Vec::new();
+    let mut add = |shape, sides| {
+        let start = out.len() as u32;
+        build(shape, sides, &mut out);
+        start..out.len() as u32
+    };
+    let models = ALL.map(|shape| Model {
+        shape,
+        triangles: add(shape, FINE),
+        coarse: add(shape, COARSE),
+    });
+    (out, models.into())
+}
+
+fn build(shape: Shape, sides: usize, out: &mut Vec<Vertex>) {
     let h = 0.5;
     match shape {
         Shape::Block => {
@@ -82,17 +99,18 @@ fn build(shape: Shape, out: &mut Vec<Vertex>) {
             }
         }
         Shape::Ball => {
+            let rings = sides * 4 / 7;
             let ring = |i: usize| {
-                let angle = PI * i as f32 / 16.0 - PI / 2.0;
+                let angle = PI * i as f32 / rings as f32 - PI / 2.0;
                 let normal = Vec2::from_angle(angle);
                 (normal * h, normal)
             };
-            lathe(out, &(0..=16).map(ring).collect::<Vec<_>>());
+            lathe(out, sides, &(0..=rings).map(ring).collect::<Vec<_>>());
         }
-        Shape::Pillar => lathe(out, &pillar()),
+        Shape::Pillar => lathe(out, sides, &pillar()),
         Shape::Cylinder => {
             let start = out.len();
-            lathe(out, &pillar());
+            lathe(out, sides, &pillar());
             for v in &mut out[start..] {
                 // Turning, rather than swapping axes, keeps triangles facing
                 // outwards.
@@ -104,13 +122,14 @@ fn build(shape: Shape, out: &mut Vec<Vertex>) {
             let round = 0.18;
             let mut rings = vec![(Vec2::new(0.0, -h), Vec2::NEG_Y)];
             for (from, middle) in [(-PI / 2.0, -h + round), (0.0, h - round)] {
-                for i in 0..=6 {
-                    let normal = Vec2::from_angle(from + PI / 2.0 * i as f32 / 6.0);
+                let steps = sides / 5;
+                for i in 0..=steps {
+                    let normal = Vec2::from_angle(from + PI / 2.0 * i as f32 / steps as f32);
                     rings.push((Vec2::new(h - round, middle) + normal * round, normal));
                 }
             }
             rings.push((Vec2::new(0.0, h), Vec2::Y));
-            lathe(out, &rings);
+            lathe(out, sides, &rings);
         }
     }
 }
@@ -163,14 +182,13 @@ fn flat(out: &mut Vec<Vertex>, corners: &[Vec3]) {
 
 /// Spins an outline around Y. Each ring is a distance from the middle and a
 /// height, with the direction the surface faces there.
-fn lathe(out: &mut Vec<Vertex>, rings: &[(Vec2, Vec2)]) {
-    const SIDES: usize = 28;
+fn lathe(out: &mut Vec<Vertex>, sides: usize, rings: &[(Vec2, Vec2)]) {
     let spin = |v: Vec2, side: usize| {
-        let (sin, cos) = (TAU * (side % SIDES) as f32 / SIDES as f32).sin_cos();
+        let (sin, cos) = (TAU * (side % sides) as f32 / sides as f32).sin_cos();
         Vec3::new(v.x * cos, v.y, v.x * sin)
     };
     for pair in rings.windows(2) {
-        for side in 0..SIDES {
+        for side in 0..sides {
             let corner = |ring: usize, s: usize| (spin(pair[ring].0, s), spin(pair[ring].1, s));
             let (a, b) = (corner(0, side), corner(0, side + 1));
             let (c, d) = (corner(1, side + 1), corner(1, side));
@@ -188,8 +206,14 @@ mod tests {
     /// measured from the triangles, comes out right.
     #[test]
     fn shapes_are_solid() {
-        let (vertices, ranges) = all();
-        for (shape, range) in ranges {
+        let (vertices, models) = all();
+        let both = |m: &Model| {
+            [
+                (m.shape, m.triangles.clone(), 0.03),
+                (m.shape, m.coarse.clone(), 0.09),
+            ]
+        };
+        for (shape, range, slack) in models.iter().flat_map(both) {
             let triangles = &vertices[range.start as usize..range.end as usize];
             let mut volume = 0.0;
             for t in triangles.chunks(3) {
@@ -207,7 +231,7 @@ mod tests {
                 Shape::Wedge => 0.5,
                 Shape::Head => 0.72,
             };
-            assert!((volume - wanted).abs() < 0.03, "{shape:?} {volume}");
+            assert!((volume - wanted).abs() < slack, "{shape:?} {volume}");
         }
     }
 }

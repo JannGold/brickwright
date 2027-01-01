@@ -201,10 +201,39 @@ pub struct Joint {
 pub struct Look {
     pub part: Part,
     pub face: bool,
+    /// The kind of surface on each side, four bits each.
+    pub surfaces: u32,
+    /// What it's made of, and then which edges to draw lines along.
+    pub finish: u32,
 }
 
 /// Stands for a `CylinderMesh`, which has no number of its own.
 const PILLAR: u32 = 100;
+
+/// The number of plastic, which parts are made of unless they say otherwise.
+const PLASTIC: u32 = 256;
+
+/// What the shader calls a material, given its number in the file format.
+/// Zero is smooth.
+fn finish(material: u32) -> u32 {
+    match material {
+        512 | 528 => 1,
+        800 => 2,
+        816 => 3,
+        1040 => 4,
+        1056 => 5,
+        1072 | 1088 => 6,
+        1280 => 7,
+        1536 => 8,
+        784 => 9,
+        848 => 10,
+        864 | 880 => 11,
+        1296 => 12,
+        832 => 13,
+        1312 => 14,
+        _ => 0,
+    }
+}
 
 /// Adds thin blocks along every edge of a part.
 fn outline(part: &Part, looks: &mut Vec<Look>) {
@@ -224,7 +253,12 @@ fn outline(part: &Part, looks: &mut Vec<Look>) {
                 color: Vec3::new(0.1, 0.55, 1.0),
                 ..Part::default()
             };
-            looks.push(Look { part, face: false });
+            looks.push(Look {
+                part,
+                face: false,
+                surfaces: 0,
+                finish: 0,
+            });
         }
     }
 }
@@ -244,6 +278,11 @@ struct Node {
     children: Vec<Id>,
     locked: bool,
     part: Option<Part>,
+    /// The kinds of surface on a part, kept ready because drawing needs them
+    /// every frame.
+    surfaces: u32,
+    /// The number of its material, kept ready in the same way.
+    material: u32,
     script: Option<Script>,
     /// Properties the engine stores but doesn't act on.
     props: BTreeMap<&'static str, Prop>,
@@ -316,6 +355,8 @@ impl Tree {
             children: Vec::new(),
             locked: false,
             part: None,
+            surfaces: crate::joints::USUAL_SURFACES,
+            material: PLASTIC,
             script: None,
             props: BTreeMap::new(),
         });
@@ -538,11 +579,22 @@ impl Tree {
                 _ => Shape::Block,
             };
         }
+        if name == "Material" {
+            self.nodes[id.0].material = match &value {
+                Some(Prop::Value(Variant::Enum(kind))) => kind.to_u32(),
+                _ => PLASTIC,
+            };
+            self.revision += 1;
+        }
         let props = &mut self.nodes[id.0].props;
         match value {
             Some(value) => props.insert(name, value),
             None => props.remove(name),
         };
+        if name.ends_with("Surface") {
+            self.nodes[id.0].surfaces = crate::joints::surfaces(self, id);
+            self.revision += 1;
+        }
         if matches!(name, "Part0" | "Part1" | "C0" | "C1") {
             self.revision += 1;
             self.structure += 1;
@@ -628,9 +680,11 @@ impl Tree {
         let copy = self.push(self.class(id));
         let from = &self.nodes[id.0];
         let (name, part) = (from.name.clone(), from.part);
+        let (surfaces, material) = (from.surfaces, from.material);
         let (script, props) = (from.script.clone(), from.props.clone());
         let to = &mut self.nodes[copy.0];
         (to.name, to.part, to.script, to.props) = (name, part, script, props);
+        (to.surfaces, to.material) = (surfaces, material);
         copy
     }
 
@@ -748,7 +802,19 @@ impl Tree {
 
     /// Meshes change how a part looks, but not how it behaves.
     fn look(&self, id: Id, part: Part) -> Look {
-        let mut look = Look { part, face: false };
+        let studded =
+            matches!(part.shape, Shape::Block | Shape::Wedge) && self.class(id) != "TrussPart";
+        let surfaces = if studded {
+            self.nodes[id.0].surfaces
+        } else {
+            0
+        };
+        let mut look = Look {
+            part,
+            face: false,
+            surfaces,
+            finish: finish(self.nodes[id.0].material),
+        };
         for &child in self.children(id) {
             let kind = match self.class(child) {
                 "BlockMesh" => 6,
@@ -782,9 +848,16 @@ impl Tree {
                 PILLAR => Shape::Pillar,
                 _ => Shape::Block,
             };
+            // Meshes cover up the part's own surfaces.
+            look.surfaces = 0;
             look.part.size = (size * scale).abs().max(Vec3::splat(0.001));
             look.part.position += part.rotation * vector("Offset", Vec3::ZERO);
         }
+        look.finish |= match look.part.shape {
+            Shape::Block => 1 << 8,
+            Shape::Wedge => 2 << 8,
+            _ => 0,
+        };
         look.face = look.part.shape == Shape::Head && self.child_of_class(id, "Decal").is_some();
         look
     }

@@ -341,3 +341,42 @@ fn dragging_with_empty_hands() {
         b.Position = fixed.Position near(b.Position, Vector3.new(-10, 3, 0), 0.01)",
     );
 }
+
+#[test]
+fn picking_up_and_dropping() {
+    let engine = world(
+        "function gun(name, x) local t = Instance.new('Tool') t.Name = name
+            local h = Instance.new('Part', t) h.Name = 'Handle' h.Size = Vector3.new(1, 1, 2) h.Position = Vector3.new(x, 0.5, 0)
+            for _, e in pairs { 'Equipped', 'Unequipped' } do t[e]:connect(note(name .. e)) end
+            t.Parent = workspace return t end
+        a = gun('A', 8) b = gun('B', 16)
+        zombie = Instance.new('Model', workspace) Instance.new('Humanoid', zombie)
+        theirs = gun('C', -8) theirs.Parent = zombie",
+    );
+    run(&engine, "assert(a.Parent == workspace)");
+    engine.control(Vec3::X, false);
+    wait(&engine, 0.6);
+    run(&engine, "assert(a.Parent == me) heard('AEquipped')");
+    wait(&engine, 0.6);
+    run(
+        &engine,
+        "assert(a.Parent == me and b.Parent == bag) heard()",
+    );
+    engine.control(Vec3::ZERO, false);
+    engine.drop_held();
+    wait(&engine, 2.0);
+    run(
+        &engine,
+        "heard('AUnequipped') assert(a.Parent == workspace)
+        local far = (a.Handle.Position - me.Torso.Position) * Vector3.new(1, 0, 1)
+        assert(far.magnitude > 3 and far.magnitude < 9, far.magnitude) assert(a.Handle.Position.y < 2)",
+    );
+    engine.control(Vec3::X, false);
+    wait(&engine, 0.6);
+    run(&engine, "assert(a.Parent == me) a.CanBeDropped = false");
+    engine.drop_held();
+    run(&engine, "assert(a.Parent == me)");
+    engine.control(Vec3::NEG_X, false);
+    wait(&engine, 3.0);
+    run(&engine, "assert(theirs.Parent == zombie)");
+}

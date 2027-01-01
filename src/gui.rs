@@ -500,14 +500,15 @@ fn item(tree: &Tree, id: Id, at: Vec2, size: Vec2, out: &mut Vec<Rect>) {
         let down = choice(tree, id, "TextYAlignment").map_or(0.5, |n| n as f32 / 2.0);
         let align = Vec2::new(side("TextXAlignment"), down);
         let ink = color(tree, id, "TextColor3", Vec3::splat(0.1));
-        block(
-            out,
-            (at, size),
-            align,
-            style,
-            &style.wrap(words, size.x),
-            ink,
-        );
+        // Text runs past the edges unless it's told to wrap. Older maps use
+        // the shorter name.
+        let wraps = tree.flag(id, "TextWrapped", false) || tree.flag(id, "TextWrap", false);
+        let lines = if wraps {
+            style.wrap(words, size.x)
+        } else {
+            words.lines().map(str::to_string).collect()
+        };
+        block(out, (at, size), align, style, &lines, ink);
     }
 }
 

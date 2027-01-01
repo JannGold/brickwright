@@ -134,7 +134,7 @@ pub fn install(lua: &Lua) -> Result<()> {
     })?;
     let check = lua.create_function(|lua, ()| check_time(lua))?;
     let report = lua.create_function(|_, error: mlua::Value| {
-        eprintln!("script error: {}", error.to_string()?);
+        crate::problems::report(format!("script error: {}", error.to_string()?));
         Ok(())
     })?;
     let wait_for: Function = lua
@@ -227,7 +227,7 @@ pub fn step(lua: &Lua, seconds: f64) {
         }
         reset_time_limit(lua);
         if let Err(e) = waiter.thread.resume::<()>((now - waiter.started, now)) {
-            eprintln!("script error: {e}");
+            crate::problems::report(format!("script error: {e}"));
         }
     }
 }

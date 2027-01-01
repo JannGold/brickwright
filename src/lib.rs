@@ -9,6 +9,7 @@ pub mod joints;
 pub mod physics;
 pub mod place;
 pub(crate) mod player;
+pub mod problems;
 pub mod reflect;
 pub mod render;
 pub mod schedule;

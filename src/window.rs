@@ -346,6 +346,9 @@ impl App {
         if matches!(key, KeyCode::ShiftLeft | KeyCode::ShiftRight) && !self.flying {
             self.locked = !self.locked;
         }
+        if key == KeyCode::Backspace {
+            self.engine.drop_held();
+        }
         if let Some(slot) = NUMBERS.iter().position(|&n| n == key) {
             self.engine.select(slot);
         }

@@ -204,6 +204,96 @@ pub fn moved(lua: &Lua, state: &Shared, tool: Id, old: Option<Id>, new: Option<I
     Ok(())
 }
 
+/// Seconds after dropping something before picking anything up.
+const DROP_REST: f32 = 1.0;
+/// How far in front of the player dropped things land.
+const DROP_DISTANCE: f32 = 5.0;
+
+/// Picks up a tool if a part of the player touched its handle. It goes in the
+/// player's hand if that's empty, and otherwise in the backpack.
+pub fn touched(lua: &Lua, state: &Shared, part: Id, handle: Id) -> Result<()> {
+    let found = {
+        let s = state.borrow();
+        s.player.as_ref().and_then(|player| {
+            let tree = &s.tree;
+            let tool = tree.parent(handle)?;
+            let model = player::character(tree, player.id)?;
+            let alive = tree.health(player::humanoid(tree, player.id)?) > 0.0;
+            // Other characters keep what they're holding.
+            let held = tree
+                .parent(tool)
+                .is_some_and(|p| tree.child_of_class(p, "Humanoid").is_some());
+            let free = tree.class(tool) == "Tool"
+                && tree.name(handle) == "Handle"
+                && tree.is_descendant_of(tool, tree.workspace())
+                && !held;
+            if !free || !alive || player.hands_rest > 0.0 || tree.parent(part) != Some(model) {
+                return None;
+            }
+            let empty = player.bin.is_none() && held_tools(tree, player.id).is_empty();
+            let place = if empty {
+                model
+            } else {
+                holder(tree, player.id)?
+            };
+            Some((tool, place))
+        })
+    };
+    match found {
+        Some((tool, place)) => script::set_parent(lua, state, tool, Some(place)),
+        None => Ok(()),
+    }
+}
+
+/// Drops the tool in the player's hand on the ground ahead of them.
+pub fn drop_held(lua: &Lua, state: &Shared, physics: &Physics) -> Result<()> {
+    let (tools, workspace, spot) = {
+        let s = &mut *state.borrow_mut();
+        let Some(player) = &mut s.player else {
+            return Ok(());
+        };
+        let tree = &s.tree;
+        let torso =
+            player::character(tree, player.id).and_then(|model| tree.find_child(model, "Torso"));
+        let Some(torso) = torso.and_then(|t| tree.part(t)) else {
+            return Ok(());
+        };
+        let ahead = torso.rotation * Vec3::NEG_Z;
+        let ahead = Vec3::new(ahead.x, 0.0, ahead.z).normalize_or_zero();
+        let body = player::body(tree, player.id);
+        // Not through a wall.
+        let room = physics.clear_distance(torso.position, ahead, DROP_DISTANCE + 1.0, &body) - 1.0;
+        let spot = torso.position + ahead * room.max(0.0);
+        let tools: Vec<Id> = held_tools(tree, player.id)
+            .into_iter()
+            .filter(|&t| tree.flag(t, "CanBeDropped", true))
+            .collect();
+        if !tools.is_empty() {
+            player.hands_rest = DROP_REST;
+        }
+        (tools, tree.workspace(), spot)
+    };
+    for tool in tools {
+        script::set_parent(lua, state, tool, Some(workspace))?;
+        drop_mouse(state, tool);
+        let tree = &mut state.borrow_mut().tree;
+        // Scripts may have put it somewhere else.
+        if tree.parent(tool) != Some(workspace) {
+            continue;
+        }
+        let handle = tree.find_child(tool, "Handle");
+        let Some(from) = handle.and_then(|h| tree.part(h)).map(|p| p.position) else {
+            continue;
+        };
+        for id in tree.descendants(tool) {
+            if let Some(part) = tree.part_mut(id) {
+                part.position += spot - from;
+            }
+        }
+    }
+    Ok(())
+}
+
 const GRIP: &str = "RightGrip";
 
 /// Joins a tool's handle to the right hand.

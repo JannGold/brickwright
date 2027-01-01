@@ -16,6 +16,7 @@ const CONTROLS: &str = "\
 WASD to walk, Space to jump, hold the right mouse button to look around,
 or press Shift to lock the mouse for aiming, scroll to zoom (all the way in for first person),
 1 to 0 to take out gear and click to use it, / to chat, F to switch between walking and flying, Esc to quit.
+Walk into a tool on the ground to pick it up, and press Backspace to drop what you're holding.
 With nothing taken out, hold the left mouse button to drag loose things.
 Walk into a seat to sit, drive with WASD or the arrow keys, and press Space to get out";
 

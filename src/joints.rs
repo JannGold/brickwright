@@ -128,24 +128,43 @@ fn between(a: &Part, b: &Part) -> types::CFrame {
 
 /// A wheel turned about its axle to line up with another part, if the two
 /// can line up at all. Files save wheels however far they had turned.
-fn upright(wheel: &Part, other: &Part) -> Part {
+fn upright(tree: &Tree, (id, wheel): (Id, &Part), other: &Part) -> Part {
     let mut out = *wheel;
-    let axle = wheel.rotation * Vec3::X;
+    if !is_wheel(wheel) {
+        return out;
+    }
+    // The axle goes through the side that turns.
+    let Some(axis) = (0..6)
+        .find(|&n| TURNING.contains(&side(tree, id, n)))
+        .map(|n| n % 3)
+        .or((wheel.shape == Shape::Cylinder).then_some(0))
+    else {
+        return out;
+    };
+    let axle = Mat3::from_quat(wheel.rotation).col(axis);
     let m = Mat3::from_quat(other.rotation);
     let sides = [m.x_axis, m.y_axis, m.z_axis];
-    if wheel.shape == Shape::Cylinder
-        && let Some(along) = sides.iter().find(|s| s.dot(axle).abs() > 0.995)
+    if let Some(along) = sides.iter().find(|s| s.dot(axle).abs() > 0.995)
         && let Some(up) = sides.iter().find(|s| s.dot(axle).abs() < 0.1)
     {
         let along = *along * along.dot(axle).signum();
-        out.rotation = glam::Quat::from_mat3(&Mat3::from_cols(along, *up, along.cross(*up)));
+        let mut turned = Mat3::ZERO;
+        *turned.col_mut(axis) = along;
+        *turned.col_mut((axis + 1) % 3) = *up;
+        *turned.col_mut((axis + 2) % 3) = along.cross(*up);
+        out.rotation = glam::Quat::from_mat3(&turned);
     }
     out
 }
 
+fn is_wheel(part: &Part) -> bool {
+    matches!(part.shape, Shape::Cylinder | Shape::Ball)
+}
+
 /// Whether two parts touch face to face with surfaces that hold.
 fn sticks(tree: &Tree, (a, part_a): (Id, &Part), (b, part_b): (Id, &Part)) -> bool {
-    let (straight_a, straight_b) = (upright(part_a, part_b), upright(part_b, part_a));
+    let straight_a = upright(tree, (a, part_a), part_b);
+    let straight_b = upright(tree, (b, part_b), part_a);
     let (part_a, part_b) = (&straight_a, &straight_b);
     let turn = part_a.rotation.inverse();
     let offset = turn * (part_b.position - part_a.position);
@@ -177,9 +196,7 @@ fn sticks(tree: &Tree, (a, part_a): (Id, &Part), (b, part_b): (Id, &Part)) -> bo
         let (on_a, on_b) = (surface(tree, a, direction), surface(tree, b, face_b));
         // Wheels are held on, but don't turn. Hinges on anything else, such
         // as doors, would only get stuck.
-        let wheel = |part: &Part, side| {
-            TURNING.contains(&side) && matches!(part.shape, Shape::Cylinder | Shape::Ball)
-        };
+        let wheel = |part: &Part, side| TURNING.contains(&side) && is_wheel(part);
         holds(on_a, on_b) || wheel(part_a, on_a) || wheel(part_b, on_b)
     })
 }
@@ -198,24 +215,35 @@ fn holds(a: u32, b: u32) -> bool {
     sticky(a) || sticky(b) || fits(a, b) || fits(b, a) || (a == UNIVERSAL && b == UNIVERSAL)
 }
 
+/// The sides of a part, in the order files number them, and what's usually on
+/// each. Classic parts have studs on top and inlets underneath.
+const SIDES: [(&str, u32); 6] = [
+    ("RightSurface", 0),
+    ("TopSurface", STUDS),
+    ("BackSurface", 0),
+    ("LeftSurface", 0),
+    ("BottomSurface", INLET),
+    ("FrontSurface", 0),
+];
+
+/// `surfaces` for a part where nothing has been changed.
+pub const USUAL_SURFACES: u32 = (STUDS << 4) | (INLET << 16);
+
 /// The kind of surface on the side facing `direction`.
 fn surface(tree: &Tree, id: Id, direction: Vec3) -> u32 {
-    // Classic parts have studs on top and inlets underneath.
-    let (name, usual) = if direction.x > 0.5 {
-        ("RightSurface", 0)
-    } else if direction.x < -0.5 {
-        ("LeftSurface", 0)
-    } else if direction.y > 0.5 {
-        ("TopSurface", STUDS)
-    } else if direction.y < -0.5 {
-        ("BottomSurface", INLET)
-    } else if direction.z > 0.5 {
-        ("BackSurface", 0)
-    } else {
-        ("FrontSurface", 0)
-    };
+    let axis = direction.abs().max_position();
+    side(tree, id, axis + if direction[axis] < 0.0 { 3 } else { 0 })
+}
+
+fn side(tree: &Tree, id: Id, number: usize) -> u32 {
+    let (name, usual) = SIDES[number];
     match tree.prop(id, name) {
         Some(Prop::Value(Variant::Enum(e))) => e.to_u32(),
         _ => usual,
     }
+}
+
+/// The kind of surface on every side, four bits each, from the right.
+pub fn surfaces(tree: &Tree, id: Id) -> u32 {
+    (0..6).fold(0, |all, n| all | (side(tree, id, n).min(15) << (n * 4)))
 }

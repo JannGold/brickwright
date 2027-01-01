@@ -256,3 +256,53 @@ fn example_house_works() {
         assert(workspace.Crate.Position.Y < 4)",
     );
 }
+
+#[test]
+fn surfaces_are_drawn_on_the_right_sides() {
+    let engine = Engine::new().unwrap();
+    engine
+        .run(
+            "test",
+            "local function part(class) local p = Instance.new(class, workspace) p.Anchored = true return p end
+            part('Part')
+            local p = part('Part') p.TopSurface = 'Smooth' p.BottomSurface = 'Weld' p.FrontSurface = 'Studs' p.RightSurface = 'Inlet'
+            Instance.new('BlockMesh', part('Part'))
+            part('Part').Shape = 'Ball'
+            p:Clone().Parent = workspace",
+        )
+        .unwrap();
+    // Four bits each: front, bottom, left, back, top, right.
+    let surfaces: Vec<u32> = engine.looks(false).iter().map(|l| l.surfaces).collect();
+    assert_eq!(surfaces, [0x04_00_30, 0x32_00_04, 0, 0, 0x32_00_04]);
+}
+
+#[test]
+fn notes_about_missing_things_are_skipped() {
+    let (_, summary) = load(
+        br#"<roblox version="4"><External>null</External><External>nil</External>
+        <Item class="Workspace" referent="A"><Properties><string name="Name">Workspace</string></Properties>
+        <Item class="Part" referent="B"><Properties><string name="Name">Wall</string></Properties><External>RBX9</External></Item>
+        <External>RBX7</External></Item></roblox>"#,
+    );
+    assert_eq!(summary.parts, 1);
+}
+
+#[test]
+fn materials_and_edges_are_drawn() {
+    let engine = Engine::new().unwrap();
+    engine
+        .run(
+            "test",
+            "local function part(class) local p = Instance.new(class, workspace) p.Anchored = true return p end
+            part('Part')
+            local p = part('Part') p.Material = 'Wood'
+            p:Clone().Parent = workspace
+            part('WedgePart').Material = 'Slate'
+            local b = part('Part') b.Shape = 'Ball' b.Material = 'Ice'
+            p.Material = 'Plastic'",
+        )
+        .unwrap();
+    // The material, and above it 1 for a block's edges or 2 for a wedge's.
+    let finishes: Vec<u32> = engine.looks(false).iter().map(|l| l.finish).collect();
+    assert_eq!(finishes, [0x100, 0x100, 0x101, 0x202, 0x008]);
+}

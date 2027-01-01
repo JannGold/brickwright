@@ -71,9 +71,31 @@ pub fn load(tree: &mut Tree, bytes: &[u8]) -> Result<Summary, Box<dyn Error>> {
         // The reader drops this older name for how fast a sound plays.
         let text = String::from_utf8_lossy(bytes);
         let text = text.replace("<float name=\"Pitch\">", "<float name=\"PlaybackSpeed\">");
-        rbx_xml::from_reader_default(text.as_bytes())?
+        rbx_xml::from_reader_default(without_externals(&text).as_bytes())?
     };
     Ok(import(tree, &dom))
+}
+
+/// Leaves out the notes old files have about things they refer to but don't
+/// contain. The reader only allows them at the top.
+fn without_externals(text: &str) -> String {
+    const START: &str = "<External>";
+    const END: &str = "</External>";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(START) {
+        let inside = &rest[start + START.len()..];
+        let Some(end) = inside.find(END) else { break };
+        out.push_str(&rest[..start]);
+        // Anything longer than a name isn't one of these notes.
+        if inside[..end].contains('<') {
+            out.push_str(START);
+            rest = inside;
+        } else {
+            rest = &inside[end + END.len()..];
+        }
+    }
+    out + rest
 }
 
 fn import(tree: &mut Tree, dom: &WeakDom) -> Summary {

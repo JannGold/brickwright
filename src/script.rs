@@ -677,6 +677,12 @@ impl Engine {
         self.act(|lua, state| tools::key(lua, state, key, down));
     }
 
+    /// Drops what the player is holding.
+    pub fn drop_held(&self) {
+        let physics = self.physics.borrow();
+        self.act(|lua, state| tools::drop_held(lua, state, &physics));
+    }
+
     /// Takes out what's in a hotbar slot, counting from zero, or puts it away.
     pub fn select(&self, slot: usize) {
         if let State {
@@ -773,11 +779,27 @@ impl Engine {
                     .player
                     .as_ref()
                     .filter(|p| player::character(tree, p.id) == Some(model));
+                // Scripts can sit someone down on the ground. Jumping gets up.
+                let mut sitting = tree.flag(id, "Sit", false);
+                if sitting && jump {
+                    tree.set_prop(id, "Sit", None);
+                    sitting = false;
+                }
+                if sitting {
+                    velocity = Vec3::ZERO;
+                }
                 let jump = if jump { JUMP_SPEED } else { 0.0 };
                 let leg = ["Left Leg", "Right Leg"]
                     .iter()
                     .find_map(|name| tree.part(tree.find_child(model, name)?));
-                let height = part.size.y / 2.0 + leg.map_or(0.0, |leg| leg.size.y);
+                let height = part.size.y / 2.0
+                    + leg.map_or(0.0, |leg| {
+                        if sitting {
+                            leg.size.z / 2.0
+                        } else {
+                            leg.size.y
+                        }
+                    });
                 let grounded = self.physics.borrow_mut().walk(
                     torso,
                     height,
@@ -788,7 +810,7 @@ impl Engine {
                 let moving = velocity != Vec3::ZERO;
                 if let Some(player) = player {
                     let time = schedule::now(&self.lua);
-                    player::animate(tree, player.id, time, moving, grounded, false);
+                    player::animate(tree, player.id, time, moving, grounded, sitting);
                     let sounds = &mut state.sounds;
                     sounds.character(moving, grounded, jump > 0.0, seconds);
                 }
@@ -864,16 +886,27 @@ impl Engine {
                 self.bump(a, b);
             }
             for (part, other) in [(a, b), (b, a)] {
+                let mut joined = None;
                 if let State {
                     tree,
                     player: Some(p),
                     ..
                 } = &mut *self.state.borrow_mut()
                 {
-                    player::touch_pad(tree, p.id, part, other);
+                    joined = player::touch_pad(tree, p.id, part, other).then_some(p.id);
                     if matches!(event, Event::Touched) {
                         seats::touched(tree, p, part, other);
                     }
+                }
+                if let Some(player) = joined {
+                    // Maps hand out a team's gear when this changes.
+                    self.act(|lua, state| {
+                        let name = Arg::Value("TeamColor".into_lua(lua)?);
+                        fire(lua, state, player, Event::Changed, name)
+                    });
+                }
+                if matches!(event, Event::Touched) {
+                    self.act(|lua, state| tools::touched(lua, state, part, other));
                 }
                 // An earlier handler may have taken either part away.
                 let gone = |id| self.state.borrow().tree.parent(id).is_none();
@@ -899,7 +932,7 @@ impl Engine {
 
     fn report(&self, result: Result<()>) {
         if let Err(e) = result {
-            eprintln!("script error: {e}");
+            crate::problems::report(format!("script error: {e}"));
         }
     }
 
@@ -978,7 +1011,7 @@ pub(crate) fn fire(lua: &Lua, state: &Shared, source: Id, event: Event, arg: Arg
         // One broken handler shouldn't stop the others or the script that
         // triggered the event.
         if let Err(e) = schedule::start(lua, callback, arg.clone()) {
-            eprintln!("error in {event:?} handler: {e}");
+            crate::problems::report(format!("error in {event:?} handler: {e}"));
             // Unless time is up, which has to stop everything.
             schedule::check_time(lua)?;
         }
@@ -1405,6 +1438,13 @@ impl UserData for Instance {
                     children.filter(|&c| tree.is_a(c, "Player")).collect()
                 };
                 handles(lua, &this.state, ids)
+            });
+        }
+        // There's nowhere to keep badges, so nobody gets or has any.
+        for name in ["AwardBadge", "awardBadge", "UserHasBadge", "userHasBadge"] {
+            methods.add_method(name, |_, this, _: (Value, Value)| {
+                expect_class(this, name, "BadgeService")?;
+                Ok(false)
             });
         }
         for name in ["GetMinutesAfterMidnight", "getMinutesAfterMidnight"] {
